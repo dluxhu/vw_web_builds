@@ -40,6 +40,7 @@ import {
   BitwardenIcon,
   ButtonModule,
   CheckboxModule,
+  DialogService,
   FormControlModule,
   FormFieldModule,
   IconButtonModule,
@@ -58,6 +59,10 @@ import { I18nPipe } from "@bitwarden/ui-common";
 
 import { ShareLinkService } from "../../services/share-link.service";
 import type { ShareLink } from "../../services/share-link.service";
+import {
+  ShareLinkDialogComponent,
+  ShareLinkDialogData,
+} from "../share-link-dialog/share-link-dialog.component";
 
 @Component({
   selector: "app-share-item-form",
@@ -84,6 +89,7 @@ import type { ShareLink } from "../../services/share-link.service";
 export class ShareItemFormComponent implements OnDestroy {
   private readonly accountService = inject(AccountService);
   private readonly collectionService = inject(CollectionService);
+  private readonly dialogService = inject(DialogService);
   private readonly folderService = inject(FolderService);
   private readonly i18nService = inject(I18nService);
   private readonly platformUtilsService = inject(PlatformUtilsService);
@@ -319,6 +325,8 @@ export class ShareItemFormComponent implements OnDestroy {
       return false;
     }
 
+    // Copying moves the focus, so remember where it has to return when the dialog closes
+    const focused = document.activeElement;
     const formValue = this.form.getRawValue();
     const emails = formValue.emails
       .split(",")
@@ -334,10 +342,16 @@ export class ShareItemFormComponent implements OnDestroy {
       );
 
       if (link) {
-        this.platformUtilsService.copyToClipboard(link);
-        this.toastService.showToast({
-          variant: "success",
-          message: this.i18nService.t("linkSavedAndCopied"),
+        if (this.platformUtilsService.copyToClipboard(link)) {
+          this.toastService.showToast({
+            variant: "success",
+            message: this.i18nService.t("linkSavedAndCopied"),
+          });
+        }
+        const expiry = this.expiryOptions.find(({ value }) => value === formValue.expiryHours);
+        this.dialogService.open<void, ShareLinkDialogData>(ShareLinkDialogComponent, {
+          data: { link, emails, availableFor: expiry?.label?.toLowerCase() ?? "" },
+          restoreFocus: focused instanceof HTMLElement ? focused : true,
         });
         this.form.controls.emails.reset();
         return true;
