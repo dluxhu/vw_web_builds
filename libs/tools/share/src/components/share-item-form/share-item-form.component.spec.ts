@@ -188,6 +188,7 @@ describe("ShareItemFormComponent", () => {
     const link = "https://send.bitwarden.com/access-id/key";
     component.form.controls.emails.setValue("a@example.com, b@example.com");
     component.form.controls.expiryHours.setValue(SendDeletionDatePreset.OneDay);
+    component.form.controls.oneTimeShare.setValue(true);
     shareLinkService.createShareLink.mockResolvedValue(link);
     platformUtilsService.copyToClipboard.mockReturnValue(true);
 
@@ -200,7 +201,8 @@ describe("ShareItemFormComponent", () => {
         data: {
           link,
           emails: ["a@example.com", "b@example.com"],
-          availableFor: "oneday",
+          availableFor: "oneDay",
+          oneTimeShare: true,
           copied: true,
         },
       }),
@@ -272,7 +274,11 @@ describe("ShareItemFormComponent", () => {
     );
   });
 
-  it("should copy link to clipboard", async () => {
+  it.each([
+    [true, "success", "linkCopiedToClipboard"],
+    [false, "error", "linkSavedCopyFailed"],
+  ])("should report whether an active link was copied: %s", async (copied, variant, message) => {
+    platformUtilsService.copyToClipboard.mockReturnValue(copied);
     const mockLink = {
       cipherId: "cipher-123" as CipherId,
       sendId: "send-1",
@@ -288,10 +294,7 @@ describe("ShareItemFormComponent", () => {
       "https://vault.bitwarden.com/share/abc",
     );
     expect(toastService.showToast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        variant: "success",
-        message: "linkCopiedToClipboard",
-      }),
+      expect.objectContaining({ variant, message }),
     );
   });
 

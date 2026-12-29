@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from "@angular/cdk/a11y";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { mock, MockProxy } from "jest-mock-extended";
 
@@ -11,18 +12,21 @@ const data: ShareLinkDialogData = {
   link: "https://vault.example.com/#/send/access-id/key",
   emails: ["a@example.com", "b@example.com"],
   availableFor: "7 days",
+  oneTimeShare: false,
   copied: true,
 };
 
 describe("ShareLinkDialogComponent", () => {
   let fixture: ComponentFixture<ShareLinkDialogComponent>;
   let platformUtilsService: MockProxy<PlatformUtilsService>;
+  let liveAnnouncer: MockProxy<LiveAnnouncer>;
 
   const element = <T extends HTMLElement>(id: string) =>
     (fixture.nativeElement as HTMLElement).querySelector<T>(`#share-link-dialog_${id}`)!;
 
   async function open(dialogData = data) {
     platformUtilsService = mock<PlatformUtilsService>();
+    liveAnnouncer = mock<LiveAnnouncer>();
     const i18nService = mock<I18nService>();
     i18nService.t.mockImplementation((key, ...args) => [key, ...args].filter(Boolean).join(" "));
 
@@ -33,6 +37,7 @@ describe("ShareLinkDialogComponent", () => {
         { provide: DialogRef, useValue: mock<DialogRef>({ isDrawer: false }) },
         { provide: DialogService, useValue: mock<DialogService>() },
         { provide: I18nService, useValue: i18nService },
+        { provide: LiveAnnouncer, useValue: liveAnnouncer },
         { provide: PlatformUtilsService, useValue: platformUtilsService },
       ],
     }).compileComponents();
@@ -60,6 +65,12 @@ describe("ShareLinkDialogComponent", () => {
     expect(element("text_recipients").textContent).toContain("a@example.com, b@example.com");
   });
 
+  it.each([true, false])("says that a link opens only once: %s", async (oneTimeShare) => {
+    await open({ ...data, oneTimeShare });
+
+    expect(fixture.nativeElement.textContent.includes("shareLinkOpensOnce")).toBe(oneTimeShare);
+  });
+
   it.each([
     [true, "linkSavedAndCopied"],
     [false, ""],
@@ -67,6 +78,7 @@ describe("ShareLinkDialogComponent", () => {
     await open({ ...data, copied });
 
     expect(element("text_status").textContent?.trim()).toBe(status);
+    expect(liveAnnouncer.announce.mock.calls).toEqual(copied ? [[status]] : []);
   });
 
   it.each([
@@ -82,6 +94,7 @@ describe("ShareLinkDialogComponent", () => {
 
     expect(platformUtilsService.copyToClipboard).toHaveBeenCalledWith(data.link);
     expect(element("text_status").textContent?.trim()).toBe(status);
+    expect(liveAnnouncer.announce).toHaveBeenCalledWith(status);
     expect(document.activeElement).toBe(button);
   });
 });
