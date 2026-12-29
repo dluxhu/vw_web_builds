@@ -48,10 +48,11 @@ jobs:
               git fetch --depth=1 origin "$BASE_COMMIT"
               git diff --name-only --diff-filter=d "$BASE_COMMIT" HEAD > "$RUNNER_TEMP/files"
               xargs npx prettier --write --ignore-unknown < "$RUNNER_TEMP/files"
-              git diff --exit-code
+              git diff --exit-code || failed=1
               # The root config loads the configs of apps that Vaultwarden removes
               echo 'module.exports = require("./apps/web/tailwind.config");' > tailwind.config.js
-              grep -E '\.(ts|html)$' "$RUNNER_TEMP/files" | xargs npx eslint
+              grep -E '\.(ts|html)$' "$RUNNER_TEMP/files" | xargs npx eslint || failed=1
+              test -z "$failed"
           - name: Build web vault
             run: |
               npm run dist:oss:selfhost --workspace @bitwarden/web-vault
