@@ -20232,6 +20232,10 @@
     "message": "Failed to copy share link to clipboard",
     "description": "Toas message shown after a new share link is created but we were unable to copy it to the clipboard"
   },
+  "shareLinkNotEmailed": {
+    "message": "The recipients don't get an email with this link: you send it to them, and they confirm their email address with a code.",
+    "description": "Shown with a new share link that the user has to send to the recipients"
+  },
   "shareLinkDeleted": {
     "message": "Share link deleted",
     "description": "Toast message shown when an active share link is successfully deleted"

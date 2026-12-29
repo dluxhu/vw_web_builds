@@ -17,13 +17,14 @@ import { FolderService } from "@bitwarden/common/vault/abstractions/folder/folde
 import { CipherType } from "@bitwarden/common/vault/enums";
 import { CipherView } from "@bitwarden/common/vault/models/view/cipher.view";
 import { FolderView } from "@bitwarden/common/vault/models/view/folder.view";
-import { ToastService } from "@bitwarden/components";
+import { DialogService, ToastService } from "@bitwarden/components";
 import { newGuid } from "@bitwarden/guid";
 import { LogService } from "@bitwarden/logging";
 import { OrganizationId } from "@bitwarden/sdk-internal";
 import { SendPolicyService } from "@bitwarden/send-ui";
 
 import { ShareLink, ShareLinkService } from "../../services/share-link.service";
+import { ShareLinkDialogComponent } from "../share-link-dialog/share-link-dialog.component";
 
 import { ShareItemFormComponent } from "./share-item-form.component";
 
@@ -41,6 +42,7 @@ describe("ShareItemFormComponent", () => {
   let component: ShareItemFormComponent;
   let platformUtilsService: MockProxy<PlatformUtilsService>;
   let toastService: MockProxy<ToastService>;
+  let dialogService: MockProxy<DialogService>;
   let shareLinkService: MockProxy<ShareLinkService>;
   let i18nService: MockProxy<I18nService>;
   let collections$: BehaviorSubject<CollectionView[]>;
@@ -61,6 +63,7 @@ describe("ShareItemFormComponent", () => {
   beforeEach(async () => {
     platformUtilsService = mock<PlatformUtilsService>();
     toastService = mock<ToastService>();
+    dialogService = mock<DialogService>();
     i18nService = mock<I18nService>();
     shareLinkService = mock<ShareLinkService>();
 
@@ -104,6 +107,7 @@ describe("ShareItemFormComponent", () => {
         },
         { provide: PlatformUtilsService, useValue: platformUtilsService },
         { provide: ToastService, useValue: toastService },
+        { provide: DialogService, useValue: dialogService },
         { provide: I18nService, useValue: i18nService },
         { provide: ShareLinkService, useValue: shareLinkService },
         { provide: CollectionService, useValue: collectionService },
@@ -180,19 +184,76 @@ describe("ShareItemFormComponent", () => {
     expect(platformUtilsService.copyToClipboard).not.toHaveBeenCalled();
   });
 
-  it("should create and copy link when form is valid", async () => {
-    component.form.controls.emails.setValue("recipient@example.com");
-    shareLinkService.createShareLink.mockResolvedValue("https://send.bitwarden.com/access-id/key");
+  it("should copy the link and show it in a dialog when form is valid", async () => {
+    const link = "https://send.bitwarden.com/access-id/key";
+    component.form.controls.emails.setValue("a@example.com, b@example.com");
+    component.form.controls.expiryHours.setValue(SendDeletionDatePreset.OneDay);
+    shareLinkService.createShareLink.mockResolvedValue(link);
+    platformUtilsService.copyToClipboard.mockReturnValue(true);
 
-    await component.createAndCopyLink();
+    expect(await component.createAndCopyLink()).toBe(true);
 
-    expect(platformUtilsService.copyToClipboard).toHaveBeenCalled();
+    expect(platformUtilsService.copyToClipboard).toHaveBeenCalledWith(link);
     expect(toastService.showToast).toHaveBeenCalledWith(
       expect.objectContaining({
         variant: "success",
         message: "linkSavedAndCopied",
       }),
     );
+    expect(dialogService.open).toHaveBeenCalledWith(
+      ShareLinkDialogComponent,
+      expect.objectContaining({
+        data: { link, emails: ["a@example.com", "b@example.com"], availableFor: "oneday" },
+      }),
+    );
+  });
+
+  it.each([false, undefined])(
+    "should show the link without claiming a copy when copying returns %s",
+    async (copied) => {
+      component.form.controls.emails.setValue("recipient@example.com");
+      shareLinkService.createShareLink.mockResolvedValue(
+        "https://send.bitwarden.com/access-id/key",
+      );
+      platformUtilsService.copyToClipboard.mockReturnValue(copied);
+
+      expect(await component.createAndCopyLink()).toBe(true);
+
+      expect(toastService.showToast).not.toHaveBeenCalled();
+      expect(dialogService.open).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("should return the focus to where it was before copying", async () => {
+    const button = document.body.appendChild(document.createElement("button"));
+    button.focus();
+    component.form.controls.emails.setValue("recipient@example.com");
+    shareLinkService.createShareLink.mockResolvedValue("https://send.bitwarden.com/access-id/key");
+    platformUtilsService.copyToClipboard.mockImplementation(() => {
+      button.blur();
+      return true;
+    });
+
+    await component.createAndCopyLink();
+
+    expect(dialogService.open).toHaveBeenCalledWith(
+      ShareLinkDialogComponent,
+      expect.objectContaining({ restoreFocus: button }),
+    );
+    button.remove();
+  });
+
+  it("should only show an error when there is no link", async () => {
+    component.form.controls.emails.setValue("recipient@example.com");
+    shareLinkService.createShareLink.mockResolvedValue(undefined);
+
+    expect(await component.createAndCopyLink()).toBe(false);
+
+    expect(toastService.showToast).toHaveBeenCalledWith({
+      variant: "error",
+      message: "linkSavedCopyFailed",
+    });
+    expect(dialogService.open).not.toHaveBeenCalled();
   });
 
   it("should parse comma-delimited emails correctly", async () => {

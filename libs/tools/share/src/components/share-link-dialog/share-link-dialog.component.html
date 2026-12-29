@@ -1,0 +1,42 @@
+<bit-dialog [title]="'shareViaLink' | i18n">
+  <ng-container bitDialogContent>
+    <p bitTypography="body1">{{ "sendCreatedDescriptionEmail" | i18n: data.availableFor }}</p>
+    <p bitTypography="body1">{{ "shareLinkNotEmailed" | i18n }}</p>
+    <bit-form-field>
+      <bit-label>{{ "sendLink" | i18n }}</bit-label>
+      <textarea
+        bitInput
+        readonly
+        id="share-link-dialog_textarea_link"
+        rows="3"
+        [value]="data.link"
+      ></textarea>
+    </bit-form-field>
+    <p bitTypography="h6" class="tw-mb-1">{{ "peopleWhoCanView" | i18n }}</p>
+    <p bitTypography="body2" class="tw-mb-0 tw-break-words" id="share-link-dialog_text_recipients">
+      {{ data.emails.join(", ") }}
+    </p>
+  </ng-container>
+
+  <ng-container bitDialogFooter>
+    <button
+      bitButton
+      type="button"
+      id="share-link-dialog_button_copy-link"
+      buttonType="primary"
+      startIcon="bwi-clone"
+      (click)="copyLink($event)"
+    >
+      {{ "copyLink" | i18n }}
+    </button>
+    <button
+      bitButton
+      type="button"
+      id="share-link-dialog_button_close"
+      buttonType="secondary"
+      bitDialogClose
+    >
+      {{ "close" | i18n }}
+    </button>
+  </ng-container>
+</bit-dialog>
