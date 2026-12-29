@@ -4,7 +4,7 @@ import { ApiService } from "@bitwarden/common/abstractions/api.service";
 import { SendAccessToken } from "@bitwarden/common/auth/send-access";
 import { Utils } from "@bitwarden/common/platform/misc/utils";
 import { UserId } from "@bitwarden/common/types/guid";
-import { FieldType } from "@bitwarden/common/vault/enums";
+import { CipherType, FieldType } from "@bitwarden/common/vault/enums";
 import { CipherView } from "@bitwarden/common/vault/models/view/cipher.view";
 import { FieldView } from "@bitwarden/common/vault/models/view/field.view";
 
@@ -30,14 +30,19 @@ export class SendAuthenticatorService {
   /**
    * Replaces the authenticator secret of an item copy with a random key, and hands the secret,
    * encrypted with that key, to the server. The Item Send created next for this item takes it over.
+   * A login without an authenticator is reported too, because the server can't always tell.
    *
    * @param item The copy that will be shared. It is changed in place.
    */
   async handOver(item: CipherView, userId: UserId): Promise<void> {
     item.fields = item.fields.filter((field) => field.name !== SEND_AUTHENTICATOR_FIELD);
 
-    const secret = item.login?.totp;
+    if (item.type !== CipherType.Login) {
+      return;
+    }
+    const secret = item.login.totp;
     if (!secret) {
+      await this.postPending(item.id, null, null, userId);
       return;
     }
     item.login.totp = undefined;
@@ -57,17 +62,11 @@ export class SendAuthenticatorService {
       Utils.fromUtf8ToArray(secret),
     );
 
-    await this.apiService.send(
-      "POST",
-      "/sends/authenticator",
-      {
-        itemId: item.id,
-        version: VERSION,
-        iv: Utils.fromBufferToB64(iv),
-        ciphertext: Utils.fromBufferToB64(new Uint8Array(ciphertext)),
-      },
+    await this.postPending(
+      item.id,
+      Utils.fromBufferToB64(iv),
+      Utils.fromBufferToB64(new Uint8Array(ciphertext)),
       userId,
-      false,
     );
 
     const field = new FieldView();
@@ -89,6 +88,21 @@ export class SendAuthenticatorService {
 
   async getCode(sessionToken: string, key: string): Promise<SendAuthenticatorCode> {
     return await this.post("/sends/access/authenticator", { key }, sessionToken);
+  }
+
+  private postPending(
+    itemId: string,
+    iv: string | null,
+    ciphertext: string | null,
+    userId: UserId,
+  ): Promise<void> {
+    return this.apiService.send(
+      "POST",
+      "/sends/authenticator",
+      { itemId, version: VERSION, iv, ciphertext },
+      userId,
+      false,
+    );
   }
 
   private post(path: string, body: unknown, token: string): Promise<any> {

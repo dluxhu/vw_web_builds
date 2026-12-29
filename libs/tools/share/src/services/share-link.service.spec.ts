@@ -154,7 +154,8 @@ describe("ShareLinkService", () => {
       expect(login.fields[0].value).toBe("own");
     });
 
-    it("creates no link when the authenticator can't be handed over", async () => {
+    it.each([secret, undefined])("creates no link when the hand-over fails (totp %p)", async (totp) => {
+      login.login.totp = totp;
       apiService.send.mockRejectedValue(new Error("refused"));
 
       await expect(service.createShareLink(login, ["a@example.com"], 1, false)).rejects.toThrow(
@@ -164,12 +165,12 @@ describe("ShareLinkService", () => {
       expect(sendApiService.mutateSend).not.toHaveBeenCalled();
     });
 
-    it("hands nothing over for a login without an authenticator", async () => {
+    it("shares a login without an authenticator without a key", async () => {
       login.login.totp = undefined;
 
       await service.createShareLink(login, ["a@example.com"], 1, false);
 
-      expect(apiService.send).not.toHaveBeenCalled();
+      expect(apiService.send.mock.calls[0][2]).toMatchObject({ iv: null, ciphertext: null });
       expect(shared!.data.data!.fields).toEqual([]);
     });
   });

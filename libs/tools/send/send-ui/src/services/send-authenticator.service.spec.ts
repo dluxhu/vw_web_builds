@@ -6,7 +6,7 @@ import { mock, MockProxy } from "jest-mock-extended";
 import { ApiService } from "@bitwarden/common/abstractions/api.service";
 import { SendAccessToken } from "@bitwarden/common/auth/send-access";
 import { UserId } from "@bitwarden/common/types/guid";
-import { FieldType } from "@bitwarden/common/vault/enums";
+import { CipherType, FieldType } from "@bitwarden/common/vault/enums";
 import { CipherView } from "@bitwarden/common/vault/models/view/cipher.view";
 import { FieldView } from "@bitwarden/common/vault/models/view/field.view";
 
@@ -21,7 +21,7 @@ function field(name: string, value: string): FieldView {
 }
 
 function item(totp?: string, fields: FieldView[] = []): CipherView {
-  const view = Object.assign(new CipherView(), { id: ITEM_ID, fields });
+  const view = Object.assign(new CipherView(), { id: ITEM_ID, type: CipherType.Login, fields });
   view.login.totp = totp;
   return view;
 }
@@ -101,12 +101,30 @@ describe("SendAuthenticatorService", () => {
       expect(firstBody.iv).not.toBe(secondBody.iv);
     });
 
-    it("drops an own field with the reserved name and asks nothing without an authenticator", async () => {
-      const view = item(undefined, [field(FIELD, "own"), field("other", "value")]);
+    it.each([undefined, ""])("reports a login without an authenticator (%p)", async (totp) => {
+      const view = item(totp, [field(FIELD, "own"), field("other", "value")]);
 
       await service.handOver(view, USER_ID);
 
       expect(view.fields.map((f) => f.name)).toEqual(["other"]);
+      expect(apiService.send.mock.calls).toEqual([
+        [
+          "POST",
+          "/sends/authenticator",
+          { itemId: ITEM_ID, version: 1, iv: null, ciphertext: null },
+          USER_ID,
+          false,
+        ],
+      ]);
+    });
+
+    it("sends nothing for other kinds of items, but drops the reserved field", async () => {
+      const view = item(undefined, [field(FIELD, "own")]);
+      view.type = CipherType.SecureNote;
+
+      await service.handOver(view, USER_ID);
+
+      expect(view.fields).toEqual([]);
       expect(apiService.send).not.toHaveBeenCalled();
     });
 
