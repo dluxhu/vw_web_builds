@@ -1,0 +1,80 @@
+# Checks for the patches of this fork. The other workflows only run upstream.
+name: Fork CI
+
+on:
+  push:
+    branches:
+      - "dlux/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The vw_web_builds commit this branch is based on (web vault v2026.11.5)
+  BASE_COMMIT: 6f96561e1b7b5a04f1911979212d1bca73f4d44d
+
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Test libraries
+            run: npm test -- libs/tools libs/common/src/tools --coverage=false --maxWorkers=4
+          - name: Test vault
+            run: npm test -- libs/vault --coverage=false --maxWorkers=4
+          - name: Test web vault
+            run: npm test -- apps/web/src/app/tools --coverage=false --maxWorkers=4
+          - name: Types
+            run: npm run test:types
+          - name: Lint
+            run: |
+              git fetch --depth=1 origin "$BASE_COMMIT"
+              git diff --name-only --diff-filter=d "$BASE_COMMIT" HEAD > "$RUNNER_TEMP/files"
+              xargs npx prettier --write --ignore-unknown < "$RUNNER_TEMP/files"
+              git diff --exit-code
+              grep -E '\.(ts|html)$' "$RUNNER_TEMP/files" | xargs npx eslint
+          - name: Build web vault
+            run: |
+              npm run dist:oss:selfhost --workspace @bitwarden/web-vault
+              grep -rlq __vw_authenticator_v1 apps/web/build
+            artifact: apps/web/build
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Cache installed packages
+        id: modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            node_modules
+            apps/*/node_modules
+            libs/**/node_modules
+          key: modules-${{ runner.os }}-${{ hashFiles('.nvmrc', 'package-lock.json') }}
+
+      - if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci
+
+      - name: ${{ matrix.name }}
+        run: ${{ matrix.run }}
+
+      - if: matrix.artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: web-vault
+          path: ${{ matrix.artifact }}
+          retention-days: 7
