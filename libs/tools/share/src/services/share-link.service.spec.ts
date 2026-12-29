@@ -154,7 +154,7 @@ describe("ShareLinkService", () => {
       expect(login.fields[0].value).toBe("own");
     });
 
-    it.each([secret, undefined])("creates no link when the hand-over fails (totp %p)", async (totp) => {
+    it.each([secret, undefined])("creates no link without the hand-over (%p)", async (totp) => {
       login.login.totp = totp;
       apiService.send.mockRejectedValue(new Error("refused"));
 
