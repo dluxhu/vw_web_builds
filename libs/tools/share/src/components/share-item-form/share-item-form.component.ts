@@ -290,11 +290,11 @@ export class ShareItemFormComponent implements OnDestroy {
   }
 
   protected async copyLink(link: ShareLink): Promise<void> {
-    this.platformUtilsService.copyToClipboard(link.url);
+    const copied = this.platformUtilsService.copyToClipboard(link.url);
     this.toastService.showToast({
-      variant: "success",
+      variant: copied ? "success" : "error",
       title: undefined,
-      message: this.i18nService.t("linkCopiedToClipboard"),
+      message: this.i18nService.t(copied ? "linkCopiedToClipboard" : "linkSavedCopyFailed"),
     });
   }
 
@@ -345,8 +345,14 @@ export class ShareItemFormComponent implements OnDestroy {
         const copied = !!this.platformUtilsService.copyToClipboard(link);
         const expiry = this.expiryOptions.find(({ value }) => value === formValue.expiryHours);
         this.dialogService.open<void, ShareLinkDialogData>(ShareLinkDialogComponent, {
-          data: { link, emails, availableFor: expiry?.label?.toLowerCase() ?? "", copied },
-          restoreFocus: focused instanceof HTMLElement ? focused : true,
+          data: {
+            link,
+            emails,
+            availableFor: expiry?.label ?? "",
+            oneTimeShare: formValue.oneTimeShare,
+            copied,
+          },
+          restoreFocus: focused instanceof HTMLElement && focused.isConnected ? focused : undefined,
         });
         this.form.controls.emails.reset();
         return true;

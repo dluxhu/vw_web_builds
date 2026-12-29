@@ -1,6 +1,9 @@
 <bit-dialog [title]="'shareViaLink' | i18n">
   <ng-container bitDialogContent>
     <p bitTypography="body1">{{ "sendCreatedDescriptionEmail" | i18n: data.availableFor }}</p>
+    @if (data.oneTimeShare) {
+      <p bitTypography="body1">{{ "shareLinkOpensOnce" | i18n }}</p>
+    }
     <p bitTypography="body1">{{ "shareLinkNotEmailed" | i18n }}</p>
     <bit-form-field>
       <bit-label>{{ "sendLink" | i18n }}</bit-label>
@@ -12,9 +15,8 @@
         [value]="data.link"
       ></textarea>
     </bit-form-field>
-    <!-- Not a toast: an open dialog covers those and hides them from screen readers -->
+    <!-- Not a toast, because an open dialog covers those -->
     <p
-      role="status"
       bitTypography="helper"
       class="tw-text-fg-body tw-font-normal -tw-mt-2 tw-mb-3"
       id="share-link-dialog_text_status"
