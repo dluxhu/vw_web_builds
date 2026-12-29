@@ -1,12 +1,13 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   inject,
   input,
-  OnDestroy,
   OnInit,
   signal,
 } from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
   defer,
   distinctUntilChanged,
@@ -14,7 +15,7 @@ import {
   map,
   Observable,
   repeat,
-  Subscription,
+  Subject,
   switchMap,
   takeUntil,
   takeWhile,
@@ -42,8 +43,9 @@ const TICK_MS = 250;
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: "tw-block tw-mt-4 bit-compact:tw-mt-3 first:tw-mt-0" },
 })
-export class SendAccessAuthenticatorComponent implements OnInit, OnDestroy {
+export class SendAccessAuthenticatorComponent implements OnInit {
   private readonly sendAuthenticatorService = inject(SendAuthenticatorService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly accessToken = input.required<SendAccessToken>();
   readonly authenticatorKey = input.required<string>();
@@ -52,33 +54,31 @@ export class SendAccessAuthenticatorComponent implements OnInit, OnDestroy {
   protected readonly code = signal<SendAuthenticatorCode | null>(null);
   protected readonly errorKey = signal<string | null>(null);
 
-  private session?: Promise<string>;
-  private codes?: Subscription;
+  private readonly session = signal<Promise<string> | null>(null);
+  private readonly hidden$ = new Subject<void>();
 
   ngOnInit() {
     // The access token expires soon, so don't wait for the first click. A click reports the error.
     this.openSession().catch(() => {});
   }
 
-  ngOnDestroy() {
-    this.codes?.unsubscribe();
-  }
-
   protected toggle(visible: boolean) {
-    this.hide();
     this.errorKey.set(null);
     if (!visible) {
+      this.hidden$.next();
       return;
     }
     this.revealed.set(true);
-    this.codes = this.codes$().subscribe({
-      next: (code) => this.code.set(code),
-      error: (e: unknown) => {
-        this.hide();
-        this.errorKey.set(toErrorKey(e));
-      },
-      complete: () => this.hide(),
-    });
+    this.codes$()
+      .pipe(takeUntil(this.hidden$), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (code) => this.code.set(code),
+        error: (e: unknown) => {
+          this.clear();
+          this.errorKey.set(toErrorKey(e));
+        },
+        complete: () => this.clear(),
+      });
   }
 
   protected format(code: string): string {
@@ -86,8 +86,7 @@ export class SendAccessAuthenticatorComponent implements OnInit, OnDestroy {
     return code.substring(0, half) + " " + code.substring(half);
   }
 
-  private hide() {
-    this.codes?.unsubscribe();
+  private clear() {
     this.code.set(null);
     this.revealed.set(false);
   }
@@ -114,13 +113,14 @@ export class SendAccessAuthenticatorComponent implements OnInit, OnDestroy {
   }
 
   private openSession(): Promise<string> {
-    this.session ??= this.sendAuthenticatorService
-      .openSession(this.accessToken())
-      .catch((e: unknown) => {
-        this.session = undefined;
+    const session =
+      this.session() ??
+      this.sendAuthenticatorService.openSession(this.accessToken()).catch((e: unknown) => {
+        this.session.set(null);
         throw e;
       });
-    return this.session;
+    this.session.set(session);
+    return session;
   }
 }
 
