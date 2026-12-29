@@ -49,6 +49,8 @@ jobs:
               git diff --name-only --diff-filter=d "$BASE_COMMIT" HEAD > "$RUNNER_TEMP/files"
               xargs npx prettier --write --ignore-unknown < "$RUNNER_TEMP/files"
               git diff --exit-code
+              # The root config loads the configs of apps that Vaultwarden removes
+              echo 'module.exports = require("./apps/web/tailwind.config");' > tailwind.config.js
               grep -E '\.(ts|html)$' "$RUNNER_TEMP/files" | xargs npx eslint
           - name: Build web vault
             run: |
