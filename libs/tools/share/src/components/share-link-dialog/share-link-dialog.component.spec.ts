@@ -3,7 +3,7 @@ import { mock, MockProxy } from "jest-mock-extended";
 
 import { I18nService } from "@bitwarden/common/platform/abstractions/i18n.service";
 import { PlatformUtilsService } from "@bitwarden/common/platform/abstractions/platform-utils.service";
-import { DIALOG_DATA, DialogRef, DialogService, ToastService } from "@bitwarden/components";
+import { DIALOG_DATA, DialogRef, DialogService } from "@bitwarden/components";
 
 import { ShareLinkDialogComponent, ShareLinkDialogData } from "./share-link-dialog.component";
 
@@ -11,40 +11,39 @@ const data: ShareLinkDialogData = {
   link: "https://vault.example.com/#/send/access-id/key",
   emails: ["a@example.com", "b@example.com"],
   availableFor: "7 days",
+  copied: true,
 };
 
 describe("ShareLinkDialogComponent", () => {
   let fixture: ComponentFixture<ShareLinkDialogComponent>;
   let platformUtilsService: MockProxy<PlatformUtilsService>;
-  let toastService: MockProxy<ToastService>;
 
   const element = <T extends HTMLElement>(id: string) =>
     (fixture.nativeElement as HTMLElement).querySelector<T>(`#share-link-dialog_${id}`)!;
 
-  beforeEach(async () => {
+  async function open(dialogData = data) {
     platformUtilsService = mock<PlatformUtilsService>();
-    toastService = mock<ToastService>();
     const i18nService = mock<I18nService>();
     i18nService.t.mockImplementation((key, ...args) => [key, ...args].filter(Boolean).join(" "));
 
     await TestBed.configureTestingModule({
       imports: [ShareLinkDialogComponent],
       providers: [
-        { provide: DIALOG_DATA, useValue: data },
+        { provide: DIALOG_DATA, useValue: dialogData },
         { provide: DialogRef, useValue: mock<DialogRef>({ isDrawer: false }) },
         { provide: DialogService, useValue: mock<DialogService>() },
         { provide: I18nService, useValue: i18nService },
         { provide: PlatformUtilsService, useValue: platformUtilsService },
-        { provide: ToastService, useValue: toastService },
       ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ShareLinkDialogComponent);
     document.body.appendChild(fixture.nativeElement);
     fixture.detectChanges();
-  });
+  }
 
-  it("shows the whole link in a read-only field with a label", () => {
+  it("shows the whole link in a read-only field with a label", async () => {
+    await open();
     const field = element<HTMLTextAreaElement>("textarea_link");
 
     expect(field.value).toBe(data.link);
@@ -52,7 +51,8 @@ describe("ShareLinkDialogComponent", () => {
     expect(field.labels?.[0]?.textContent).toContain("sendLink");
   });
 
-  it("says who can open the link, for how long, and that they get no email", () => {
+  it("says who can open the link, for how long, and that they get no email", async () => {
+    await open();
     const text = fixture.nativeElement.textContent;
 
     expect(text).toContain("sendCreatedDescriptionEmail 7 days");
@@ -61,16 +61,27 @@ describe("ShareLinkDialogComponent", () => {
   });
 
   it.each([
-    [true, "success", "linkCopiedToClipboard"],
-    [false, "error", "linkSavedCopyFailed"],
-  ])("reports whether copying worked: %s", (copied, variant, message) => {
+    [true, "linkSavedAndCopied"],
+    [false, ""],
+  ])("only says that the link was copied if it was: %s", async (copied, status) => {
+    await open({ ...data, copied });
+
+    expect(element("text_status").textContent?.trim()).toBe(status);
+  });
+
+  it.each([
+    [true, "linkCopiedToClipboard"],
+    [false, "linkSavedCopyFailed"],
+  ])("reports whether the button copied the link: %s", async (copied, status) => {
+    await open({ ...data, copied: false });
     const button = element<HTMLButtonElement>("button_copy-link");
     platformUtilsService.copyToClipboard.mockReturnValue(copied);
 
     button.click();
+    fixture.detectChanges();
 
     expect(platformUtilsService.copyToClipboard).toHaveBeenCalledWith(data.link);
-    expect(toastService.showToast).toHaveBeenCalledWith({ variant, message });
+    expect(element("text_status").textContent?.trim()).toBe(status);
     expect(document.activeElement).toBe(button);
   });
 });

@@ -342,15 +342,10 @@ export class ShareItemFormComponent implements OnDestroy {
       );
 
       if (link) {
-        if (this.platformUtilsService.copyToClipboard(link)) {
-          this.toastService.showToast({
-            variant: "success",
-            message: this.i18nService.t("linkSavedAndCopied"),
-          });
-        }
+        const copied = !!this.platformUtilsService.copyToClipboard(link);
         const expiry = this.expiryOptions.find(({ value }) => value === formValue.expiryHours);
         this.dialogService.open<void, ShareLinkDialogData>(ShareLinkDialogComponent, {
-          data: { link, emails, availableFor: expiry?.label?.toLowerCase() ?? "" },
+          data: { link, emails, availableFor: expiry?.label?.toLowerCase() ?? "", copied },
           restoreFocus: focused instanceof HTMLElement ? focused : true,
         });
         this.form.controls.emails.reset();

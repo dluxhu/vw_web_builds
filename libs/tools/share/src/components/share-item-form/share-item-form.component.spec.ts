@@ -194,16 +194,15 @@ describe("ShareItemFormComponent", () => {
     expect(await component.createAndCopyLink()).toBe(true);
 
     expect(platformUtilsService.copyToClipboard).toHaveBeenCalledWith(link);
-    expect(toastService.showToast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        variant: "success",
-        message: "linkSavedAndCopied",
-      }),
-    );
     expect(dialogService.open).toHaveBeenCalledWith(
       ShareLinkDialogComponent,
       expect.objectContaining({
-        data: { link, emails: ["a@example.com", "b@example.com"], availableFor: "oneday" },
+        data: {
+          link,
+          emails: ["a@example.com", "b@example.com"],
+          availableFor: "oneday",
+          copied: true,
+        },
       }),
     );
   });
@@ -220,7 +219,10 @@ describe("ShareItemFormComponent", () => {
       expect(await component.createAndCopyLink()).toBe(true);
 
       expect(toastService.showToast).not.toHaveBeenCalled();
-      expect(dialogService.open).toHaveBeenCalledTimes(1);
+      expect(dialogService.open).toHaveBeenCalledWith(
+        ShareLinkDialogComponent,
+        expect.objectContaining({ data: expect.objectContaining({ copied: false }) }),
+      );
     },
   );
 
