@@ -1,5 +1,5 @@
 import { CommonModule } from "@angular/common";
-import { Component, computed, inject, input, resource } from "@angular/core";
+import { Component, computed, inject, input, resource, TemplateRef } from "@angular/core";
 import { toObservable, toSignal } from "@angular/core/rxjs-interop";
 import { combineLatest, of, switchMap, map, catchError, from, Observable, startWith } from "rxjs";
 
@@ -143,6 +143,11 @@ export class CipherViewComponent {
    * such as a card shared with them through a Send)
    */
   readonly hideExpiredCardWarning = input<boolean>(false);
+  /**
+   * Optional authenticator field to show with the login credentials (used where the viewer gets
+   * codes without the authenticator secret, such as a login shared with them through a Send)
+   */
+  readonly authenticatorTemplate = input<TemplateRef<unknown> | undefined>();
 
   constructor(
     private organizationService: OrganizationService,
@@ -278,7 +283,13 @@ export class CipherViewComponent {
 
     const { username, password, totp, fido2Credentials } = cipher.login;
 
-    return username || password || totp || fido2Credentials?.length > 0;
+    return (
+      this.authenticatorTemplate() != null ||
+      username ||
+      password ||
+      totp ||
+      fido2Credentials?.length > 0
+    );
   });
 
   readonly hasAutofill = computed(() => {

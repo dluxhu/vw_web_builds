@@ -11,6 +11,7 @@ import {
   OnChanges,
   Output,
   SimpleChanges,
+  TemplateRef,
   ViewChild,
   computed,
 } from "@angular/core";
@@ -128,6 +129,8 @@ export class LoginCredentialsViewComponent implements OnChanges {
    * premium in anonymous environments where the userId is not available
    */
   readonly hasAnonymousPremium = input<boolean>(false);
+  /** Optional authenticator field, see `CipherViewComponent.authenticatorTemplate` */
+  readonly authenticatorTemplate = input<TemplateRef<unknown> | undefined>();
   readonly hasAnonymousPremium$ = toObservable(this.hasAnonymousPremium);
 
   readonly activeUserId$ = toObservable(this.activeUserId);

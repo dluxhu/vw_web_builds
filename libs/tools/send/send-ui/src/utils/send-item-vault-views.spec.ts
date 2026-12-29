@@ -1,6 +1,7 @@
 import { SendItemMetadataView } from "@bitwarden/common/tools/send/models/view/send-item-metadata.view";
 import { SendItemView } from "@bitwarden/common/tools/send/models/view/send-item.view";
 import { CipherView } from "@bitwarden/common/vault/models/view/cipher.view";
+import { FieldView } from "@bitwarden/common/vault/models/view/field.view";
 
 import { toSendItemVaultViews } from "./send-item-vault-views";
 
@@ -60,5 +61,20 @@ describe("toSendItemVaultViews", () => {
     expect(views.cipher).not.toBe(sendItem.data);
     expect(sendItem.data?.folderId).toBeUndefined();
     expect(sendItem.data?.organizationId).toBeUndefined();
+  });
+
+  it("takes the reserved authenticator field out of the shown cipher only", () => {
+    const sendItem = createSendItem();
+    sendItem.data!.fields = [
+      Object.assign(new FieldView(), { name: "own", value: "value" }),
+      Object.assign(new FieldView(), { name: "__vw_authenticator_v1", value: "key" }),
+    ];
+
+    const views = toSendItemVaultViews(sendItem);
+
+    expect(views.authenticatorKey).toBe("key");
+    expect(views.cipher?.fields.map((f) => f.name)).toEqual(["own"]);
+    // An edit saves the source, so the key must stay in it
+    expect(sendItem.data?.fields.map((f) => f.name)).toEqual(["own", "__vw_authenticator_v1"]);
   });
 });

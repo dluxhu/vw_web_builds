@@ -1,0 +1,60 @@
+<bit-form-field>
+  <bit-label>{{ "verificationCodeTotp" | i18n }}</bit-label>
+  <input
+    readonly
+    bitInput
+    type="password"
+    [value]="code() ? format(code().code) : '••••••••'"
+    aria-readonly="true"
+    class="tw-font-mono"
+    data-testid="send-authenticator-code"
+  />
+  @if (code(); as current) {
+    <div bitSuffix class="tw-relative tw-flex tw-items-center tw-justify-center" aria-hidden="true">
+      <span
+        class="tw-absolute"
+        [class]="current.remaining <= 7 ? 'tw-text-danger' : 'tw-text-main'"
+        bitTypography="helper"
+        data-testid="send-authenticator-remaining"
+        >{{ current.remaining }}</span
+      >
+      <svg class="tw-size-7" transform="rotate(-90)" viewBox="0 0 28 28">
+        <circle
+          class="tw-fill-none"
+          [class]="current.remaining <= 7 ? 'tw-stroke-danger-600' : 'tw-stroke-text-main'"
+          r="11"
+          cy="14"
+          cx="14"
+          stroke-width="2"
+          pathLength="1"
+          stroke-dasharray="1"
+          [attr.stroke-dashoffset]="1 - current.remaining / current.period"
+        ></circle>
+      </svg>
+    </div>
+  }
+  <button
+    bitSuffix
+    type="button"
+    bitIconButton
+    bitPasswordInputToggle
+    [toggled]="revealed()"
+    (toggledChange)="toggle($event)"
+    data-testid="toggle-send-authenticator"
+  ></button>
+  @if (code(); as current) {
+    <button
+      bitIconButton="bwi-clone"
+      bitSuffix
+      type="button"
+      [appCopyClick]="current.code"
+      [valueLabel]="'verificationCodeTotp' | i18n"
+      showToast
+      [label]="'copyVerificationCode' | i18n"
+      data-testid="copy-send-authenticator"
+    ></button>
+  }
+  @if (errorKey(); as key) {
+    <bit-hint role="alert" data-testid="send-authenticator-error">{{ key | i18n }}</bit-hint>
+  }
+</bit-form-field>

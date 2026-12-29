@@ -14408,6 +14408,12 @@
   "unexpectedErrorSend": {
     "message": "An unexpected error has occurred while loading this Send. Try again later."
   },
+  "sendAuthenticatorConfirmEmailAgain": {
+    "message": "Your access to the codes has expired. Reload this page and confirm your email address again."
+  },
+  "sendAuthenticatorTooManyRequests": {
+    "message": "Too many requests. Wait a minute, then try again."
+  },
   "seatLimitReachedContactProvider": {
     "message": "Seat limit of $SEATCOUNT$ has been reached. Contact your provider to purchase additional seats.",
     "placeholders": {

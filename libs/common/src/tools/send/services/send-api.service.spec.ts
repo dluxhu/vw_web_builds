@@ -5,6 +5,7 @@ import { of, Subject } from "rxjs";
 import { EncArrayBuffer } from "@bitwarden/legacy-crypto";
 import {
   AuthEdit,
+  CipherView as SdkCipherView,
   CreateFileSendResponse,
   FileUploadType,
   SendAddRequest,
@@ -23,9 +24,14 @@ import { SdkService } from "../../../platform/abstractions/sdk/sdk.service";
 import { FileUploadType as RestFileUploadType } from "../../../platform/enums";
 import { Utils } from "../../../platform/misc/utils";
 import { UserId } from "../../../types/guid";
+import { CipherType, FieldType } from "../../../vault/enums";
+import { CipherView } from "../../../vault/models/view/cipher.view";
+import { FieldView } from "../../../vault/models/view/field.view";
 import { Send } from "../models/domain/send";
 import { SendAccessView } from "../models/view/send-access.view";
 import { SendFileView } from "../models/view/send-file.view";
+import { SendItemMetadataView } from "../models/view/send-item-metadata.view";
+import { SendItemView } from "../models/view/send-item.view";
 import { SendView } from "../models/view/send.view";
 import { AuthType } from "../types/auth-type";
 import { SendType } from "../types/send-type";
@@ -468,6 +474,40 @@ describe("SendApiService", () => {
 
       expect(sendsClient.edit).toHaveBeenCalledWith(existingId, expect.anything());
       expect(sendsClient.create).not.toHaveBeenCalled();
+    });
+
+    it("keeps the authenticator key and adds no secret when an item send is edited", async () => {
+      const item = new CipherView();
+      item.id = Utils.newGuid();
+      item.type = CipherType.Login;
+      item.creationDate = item.revisionDate = new Date("2025-01-01T00:00:00.000Z");
+      item.fields = [
+        Object.assign(new FieldView(), {
+          name: "__vw_authenticator_v1",
+          value: "key",
+          type: FieldType.Hidden,
+        }),
+      ];
+      const view = textView({
+        id: Utils.newGuid(),
+        type: SendType.Item,
+        authType: AuthType.Email,
+        emails: ["new@example.com"],
+      });
+      view.data = Object.assign(new SendItemView(), {
+        data: item,
+        metadata: new SendItemMetadataView(),
+      });
+
+      await service.saveView(view, null);
+
+      const request = sendsClient.edit.mock.calls[0][1] as SendEditRequest;
+      const data: SdkCipherView = (request.viewType as any).Item.data;
+      expect(data.fields).toEqual([
+        expect.objectContaining({ name: "__vw_authenticator_v1", value: "key" }),
+      ]);
+      expect(data.login).toBeDefined();
+      expect(data.login!.totp).toBeUndefined();
     });
 
     describe("file send creation", () => {

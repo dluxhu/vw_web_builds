@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
 
+import { SendAccessToken } from "@bitwarden/common/auth/send-access";
 import { EventCollectionService } from "@bitwarden/common/dirt/event-logs";
 import { SendAccessView } from "@bitwarden/common/tools/send/models/view/send-access.view";
 import { ViewPasswordHistoryService } from "@bitwarden/common/vault/abstractions/view-password-history.service";
@@ -9,10 +10,12 @@ import { CipherViewComponent, VaultViewPasswordHistoryService } from "@bitwarden
 
 import { SharedModule } from "../../../shared";
 
+import { SendAccessAuthenticatorComponent } from "./send-access-authenticator.component";
+
 @Component({
   selector: "app-send-access-item",
   templateUrl: "send-access-item.component.html",
-  imports: [SharedModule, CipherViewComponent],
+  imports: [SharedModule, CipherViewComponent, SendAccessAuthenticatorComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
     {
@@ -33,6 +36,7 @@ export class SendAccessItemComponent {
   readonly FieldType = FieldType;
 
   readonly send = input.required<SendAccessView>();
+  readonly accessToken = input.required<SendAccessToken>();
 
   /** Vault view models for the item this Send was created from, used to render its item details. */
   protected readonly itemViews = computed(() => toSendItemVaultViews(this.send().data));

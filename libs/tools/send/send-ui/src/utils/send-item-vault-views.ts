@@ -7,12 +7,16 @@ import { CipherView } from "@bitwarden/common/vault/models/view/cipher.view";
 import { FolderView } from "@bitwarden/common/vault/models/view/folder.view";
 import { newGuid } from "@bitwarden/guid";
 
+import { SEND_AUTHENTICATOR_FIELD } from "../services/send-authenticator.service";
+
 /** The vault view models used to render the item of an Item Send. */
 export interface SendItemVaultViews {
   cipher?: CipherView;
   folder?: FolderView;
   organization?: Organization;
   collections?: CollectionView[];
+  /** Set when the item was shared with an authenticator. The field that carries it is taken out of `cipher`. */
+  authenticatorKey?: string;
 }
 
 /**
@@ -29,6 +33,8 @@ export function toSendItemVaultViews(
 
   const metadata = sendItem.metadata;
   const cipher = Object.assign(new CipherView(), sendItem.data);
+  const authenticatorKey = cipher.fields.find((f) => f.name === SEND_AUTHENTICATOR_FIELD)?.value;
+  cipher.fields = cipher.fields.filter((f) => f.name !== SEND_AUTHENTICATOR_FIELD);
 
   let folder: FolderView | undefined;
   if (metadata?.folderName) {
@@ -60,5 +66,5 @@ export function toSendItemVaultViews(
     cipher.collectionIds = collections.map((collection) => collection.id);
   }
 
-  return { cipher, folder, organization, collections };
+  return { cipher, folder, organization, collections, authenticatorKey };
 }

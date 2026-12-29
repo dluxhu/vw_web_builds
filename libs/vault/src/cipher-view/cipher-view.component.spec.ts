@@ -1,5 +1,11 @@
 import { CommonModule } from "@angular/common";
-import { ChangeDetectionStrategy, Component, input, NO_ERRORS_SCHEMA } from "@angular/core";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  input,
+  NO_ERRORS_SCHEMA,
+  TemplateRef,
+} from "@angular/core";
 import { ComponentFixture, TestBed, fakeAsync, tick } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { mock } from "jest-mock-extended";
@@ -139,6 +145,14 @@ describe("CipherViewComponent", () => {
 
     fixture = TestBed.createComponent(CipherViewComponent);
     component = fixture.componentInstance;
+  });
+
+  it("shows the login credentials for a login with only an authenticator template", () => {
+    fixture.componentRef.setInput("cipher", new CipherView());
+    expect(component.hasLogin()).toBeFalsy();
+
+    fixture.componentRef.setInput("authenticatorTemplate", {} as TemplateRef<unknown>);
+    expect(component.hasLogin()).toBe(true);
   });
 
   describe("banner slot (CIPHER_VIEW_BANNER)", () => {

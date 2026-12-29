@@ -42,6 +42,7 @@ import {
   RestrictedCipherPolicy,
 } from "@bitwarden/common/vault/utils/restricted-cipher-policy";
 import { PolicyType } from "@bitwarden/sdk-internal";
+import { SendAuthenticatorService } from "@bitwarden/send-ui";
 
 /**
  * Represents an active share link created for a vault item.
@@ -73,6 +74,7 @@ export class ShareLinkService {
   private organizationService = inject(OrganizationService);
   private folderService = inject(FolderService);
   private revealedCipherService = inject(RevealedCipherService);
+  private sendAuthenticatorService = inject(SendAuthenticatorService);
 
   private cipherId = new BehaviorSubject<CipherId | undefined>(undefined);
   /** Observable of all active share links. */
@@ -144,6 +146,8 @@ export class ShareLinkService {
       const orgWithId = organizations.find((o) => o.id === sharedCipherView.organizationId);
       organizationName = orgWithId?.name;
     }
+
+    await this.sendAuthenticatorService.handOver(sharedCipherView, userId);
 
     sendView.data = {
       data: sharedCipherView,

@@ -6,5 +6,12 @@
     [collections]="itemViews().collections"
     [hasAnonymousPremium]="true"
     [hideExpiredCardWarning]="true"
+    [authenticatorTemplate]="itemViews().authenticatorKey ? authenticator : undefined"
   ></app-cipher-view>
+  <ng-template #authenticator>
+    <app-send-access-authenticator
+      [accessToken]="accessToken()"
+      [authenticatorKey]="itemViews().authenticatorKey"
+    ></app-send-access-authenticator>
+  </ng-template>
 </div>
