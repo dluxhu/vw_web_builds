@@ -70,7 +70,7 @@ export class SendAccessAuthenticatorComponent implements OnInit {
     }
     this.revealed.set(true);
     this.codes$()
-      .pipe(takeUntil(this.hidden$), takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntilDestroyed(this.destroyRef), takeUntil(this.hidden$))
       .subscribe({
         next: (code) => this.code.set(code),
         error: (e: unknown) => {
