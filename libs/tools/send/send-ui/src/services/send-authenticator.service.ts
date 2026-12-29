@@ -64,7 +64,7 @@ export class SendAuthenticatorService {
         itemId: item.id,
         version: VERSION,
         iv: Utils.fromBufferToB64(iv),
-        ciphertext: Utils.fromBufferToB64(ciphertext),
+        ciphertext: Utils.fromBufferToB64(new Uint8Array(ciphertext)),
       },
       userId,
       false,

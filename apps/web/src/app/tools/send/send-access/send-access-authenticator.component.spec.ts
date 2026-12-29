@@ -62,6 +62,8 @@ describe("SendAccessAuthenticatorComponent", () => {
 
   async function click() {
     toggle().click();
+    // Angular renders after a click, before any answer from the server
+    fixture.detectChanges();
     await wait(0);
   }
 

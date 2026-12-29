@@ -81,13 +81,9 @@ describe("SendAuthenticatorService", () => {
               "vw-send-authenticator-v1|0f8fad5b-d9cb-469f-a165-70867728950e",
             ),
           },
-          await webcrypto.subtle.importKey(
-            "raw",
-            Buffer.from(key, "base64url"),
-            "AES-GCM",
-            false,
-            ["decrypt"],
-          ),
+          await webcrypto.subtle.importKey("raw", Buffer.from(key, "base64url"), "AES-GCM", false, [
+            "decrypt",
+          ]),
           Buffer.from(body.ciphertext, "base64"),
         );
         expect(Buffer.from(plaintext).toString("utf8")).toBe(secret);

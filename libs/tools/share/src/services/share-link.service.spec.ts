@@ -71,7 +71,9 @@ describe("ShareLinkService", () => {
     revealedCipherService.revealed$.mockReturnValue(of(new Map()));
 
     const environmentService = mock<EnvironmentService>();
-    environmentService.environment$ = of({ getSendUrl: () => "https://vault/#/send/" } as Environment);
+    environmentService.environment$ = of({
+      getSendUrl: () => "https://vault/#/send/",
+    } as Environment);
 
     apiService = mock<ApiService>();
     sendApiService = mock<SendApiService>();
